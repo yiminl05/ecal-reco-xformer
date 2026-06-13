@@ -1,13 +1,24 @@
 # Environment Setup
 
-This project uses **only** the root `environment.yml` to define the conda environment and Python dependencies. There is no `pyproject.toml` or separate install script.
+This project supports **two optional** installation paths:
+
+| Option | File | Best for |
+|--------|------|----------|
+| **A. Conda (recommended)** | `environment.yml` | New GPU servers; one-step CUDA PyTorch via conda |
+| **B. pip** | `pyproject.toml` | Existing virtualenvs; editable `pip install -e .` |
 
 ## Prerequisites
 
-- Miniforge/Miniconda/Anaconda installed
-- **NVIDIA GPU** server with a driver compatible with the chosen CUDA tag
+- Python **3.11+**
+- **NVIDIA GPU** with a driver compatible with your CUDA tag
+- Option A: Miniforge/Miniconda/Anaconda installed
+- Option B: `pip` and `venv` available
 
-## Create Environment
+---
+
+## Option A: Conda (recommended)
+
+### Create environment
 
 ```bash
 git clone <repository-url>
@@ -16,7 +27,7 @@ conda env create -f environment.yml
 conda activate ecalxformer
 ```
 
-## Update Environment
+### Update environment
 
 After dependency changes:
 
@@ -24,7 +35,7 @@ After dependency changes:
 conda env update -f environment.yml --prune
 ```
 
-## What `environment.yml` Contains
+### What `environment.yml` contains
 
 | Source | Packages | Purpose |
 |--------|----------|---------|
@@ -40,19 +51,47 @@ If your server uses a different CUDA version, edit `pytorch-cuda`, e.g.:
   - pytorch-cuda=12.1
 ```
 
-## Verify Installation
+---
+
+## Option B: pip + pyproject.toml
+
+### Create a virtualenv and install
 
 ```bash
-conda activate ecalxformer
+git clone <repository-url>
+cd ecal-reco-xformer
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+
+# Install CUDA-matched PyTorch first (example: CUDA 12.4)
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+# Editable install of this project and its Python deps
+pip install -e .
+
+# Optional: test dependencies
+pip install -e ".[dev]"
+```
+
+> **Note:** `pyproject.toml` lists `torch`, but GPU wheels must be chosen from [pytorch.org](https://pytorch.org/). Install `torch` **first**, then run `pip install -e .`.
+
+### Main dependencies in `pyproject.toml`
+
+Aligned with `environment.yml`: `numpy`, `matplotlib`, `seaborn`, `scipy`, `torch`, `uproot`, `awkward`, `boost-histogram`. Optional extra `[dev]` includes `pytest`.
+
+---
+
+## Verify installation
+
+```bash
 python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
-## Run Training
+## Run training
 
-After the environment is ready, run from `src/` (no `pip install -e .` required):
+After the environment is ready, run from `src/`:
 
 ```bash
-conda activate ecalxformer
 cd src
 python train.py
 ```
@@ -61,9 +100,10 @@ This loads `src/config/config.py` by default. Edit that file for data paths and 
 
 > **Single-GPU training:** only one GPU is supported; use `python train.py` — do not use `torchrun` or multi-GPU launchers.
 
-## Related Files
+## Related files
 
-- `environment.yml` — single source of truth for env/deps
+- `environment.yml` — Option A: conda environment
+- `pyproject.toml` — Option B: pip project and dependencies
 - `src/config/config.py` — default training config
 - [configuration.md](configuration.md) — training parameters (`TrainingConfig`)
 - [training.md](training.md) — training workflow

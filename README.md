@@ -4,7 +4,7 @@
 
 ECAL 能量重建 Transformer 训练与评估框架（ECAL **Reco** **X**former）。
 
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](environment.yml)
+[Python 3.11](environment.yml)
 
 ## ✨ 特性
 
@@ -27,7 +27,11 @@ ECAL 能量重建 Transformer 训练与评估框架（ECAL **Reco** **X**former�
 
 ## 📦 安装
 
-在新服务器上使用 conda 创建 GPU 环境。所有依赖均定义在 `environment.yml` 中，无需 `pyproject.toml` 或 `pip install -e .`：
+提供 **两种方式**，任选其一。依赖定义分别位于 `environment.yml`（conda）与 `pyproject.toml`（pip）。
+
+### 方式 A：Conda（推荐）
+
+在新服务器上创建 GPU 环境时，conda 可一并安装带 CUDA 的 PyTorch，通常最省事：
 
 ```bash
 git clone <repository-url>
@@ -36,13 +40,32 @@ conda env create -f environment.yml
 conda activate ecalxformer
 ```
 
-可按需修改 `environment.yml` 中的 `pytorch-cuda` 版本。详细说明见 [docs/zh/setup.md](docs/zh/setup.md)。
+可按需修改 `environment.yml` 中的 `pytorch-cuda` 版本。详细说明见 [docs/zh/setup.md](docs/zh/setup.md#方式-aconda推荐)。
 
 更新已有环境：
 
 ```bash
 conda env update -f environment.yml --prune
 ```
+
+### 方式 B：pip + pyproject.toml
+
+适合已有 Python 虚拟环境、或希望用 `pip install -e .`  editable 安装的场景。**请先按 [PyTorch 官网](https://pytorch.org/) 安装与本地 CUDA 匹配的 `torch`**，再安装本项目：
+
+```bash
+git clone <repository-url>
+cd ecal-reco-xformer
+python -m venv .venv
+source .venv/bin/activate
+
+# 示例：CUDA 12.4（请按服务器 CUDA 版本调整）
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+pip install -e .
+# 开发/测试可选：pip install -e ".[dev]"
+```
+
+详细说明见 [docs/zh/setup.md](docs/zh/setup.md#方式-bpip--pyprojecttoml)。
 
 ## 🚀 快速开始
 
@@ -97,18 +120,20 @@ export ECAL_TRANS_ROOT_DIR=/path/to/data
 export ECAL_TRANS_GEOPATH=/path/to/geometry.root
 ```
 
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `root_dir` | 环境变量或内置路径 | ROOT 文件目录 |
-| `geopath` | 环境变量或内置路径 | 几何文件路径 |
-| `epochs` | `None` | 训练轮数；`None` 时启用 auto-stop |
-| `batch_size` | `16` | 批次大小 |
-| `grad_accum_steps` | `128` | 梯度累积步数 |
-| `lr` | `3e-4` | 学习率 |
-| `d_model` | `128` | Transformer 维度 |
-| `nhead` | `8` | 注意力头数 |
-| `num_layers` | `4` | Transformer 层数 |
-| `spacal_pb_presel` | `True` | 是否启用 Spacal Pb 预筛选 |
+
+| 参数                 | 默认值       | 说明                        |
+| ------------------ | --------- | ------------------------- |
+| `root_dir`         | 环境变量或内置路径 | ROOT 文件目录                 |
+| `geopath`          | 环境变量或内置路径 | 几何文件路径                    |
+| `epochs`           | `None`    | 训练轮数；`None` 时启用 auto-stop |
+| `batch_size`       | `16`      | 批次大小                      |
+| `grad_accum_steps` | `128`     | 梯度累积步数                    |
+| `lr`               | `3e-4`    | 学习率                       |
+| `d_model`          | `128`     | Transformer 维度            |
+| `nhead`            | `8`       | 注意力头数                     |
+| `num_layers`       | `4`       | Transformer 层数            |
+| `spacal_pb_presel` | `True`    | 是否启用 Spacal Pb 预筛选        |
+
 
 完整参数说明见 [docs/zh/configuration.md](docs/zh/configuration.md)。
 
@@ -131,10 +156,12 @@ output/run_0001/
 
 ## 📚 文档
 
-| 语言 | 入口 | 环境安装 |
-|------|------|----------|
-| 🇨🇳 中文 | [docs/zh/README.md](docs/zh/README.md) | [docs/zh/setup.md](docs/zh/setup.md) |
+
+| 语言           | 入口                                     | 环境安装                                 |
+| ------------ | -------------------------------------- | ------------------------------------ |
+| 🇨🇳 中文      | [docs/zh/README.md](docs/zh/README.md) | [docs/zh/setup.md](docs/zh/setup.md) |
 | 🇬🇧 English | [docs/en/README.md](docs/en/README.md) | [docs/en/setup.md](docs/en/setup.md) |
+
 
 ## 🗂️ 项目结构
 
@@ -157,7 +184,8 @@ ecal-reco-xformer/
 ├── docs/
 │   ├── zh/                       # 中文文档
 │   └── en/                       # English docs
-├── environment.yml               # conda 环境与依赖
+├── environment.yml               # 方式 A：conda 环境
+├── pyproject.toml                # 方式 B：pip / editable 安装
 ├── README.md                     # 中文主页
 ├── README.en.md                  # English homepage
 ```

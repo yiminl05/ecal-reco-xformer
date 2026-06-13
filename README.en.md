@@ -27,7 +27,11 @@ Transformer-based ECAL energy reconstruction framework (**ECAL** **Reco** **X**f
 
 ## 📦 Installation
 
-Create the GPU conda environment on a new server. All dependencies live in `environment.yml`; no `pyproject.toml` or `pip install -e .` is required:
+Two setup paths are supported. Dependencies are declared in `environment.yml` (conda) and `pyproject.toml` (pip).
+
+### Option A: Conda (recommended)
+
+Best for a fresh GPU server: conda installs CUDA-enabled PyTorch in one step.
 
 ```bash
 git clone <repository-url>
@@ -36,13 +40,34 @@ conda env create -f environment.yml
 conda activate ecalxformer
 ```
 
-Edit `pytorch-cuda` in `environment.yml` if your CUDA version differs. Details: [docs/en/setup.md](docs/en/setup.md).
+Edit `pytorch-cuda` in `environment.yml` if your CUDA version differs. Details: [docs/en/setup.md](docs/en/setup.md#option-a-conda-recommended).
 
 Update an existing environment:
 
 ```bash
 conda env update -f environment.yml --prune
 ```
+
+### Option B: pip + pyproject.toml
+
+For an existing virtualenv or editable installs via `pip install -e .`. **Install a CUDA-matched `torch` from [pytorch.org](https://pytorch.org/) first**, then install this project:
+
+```bash
+git clone <repository-url>
+cd ecal-reco-xformer
+python -m venv .venv
+source .venv/bin/activate
+
+# Example: CUDA 12.4 (adjust for your server)
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+pip install -e .
+# Optional for tests: pip install -e ".[dev]"
+```
+
+Details: [docs/en/setup.md](docs/en/setup.md#option-b-pip--pyprojecttoml).
+
+With either option, run training from `src/` (see Quick Start below).
 
 ## 🚀 Quick Start
 
@@ -157,7 +182,8 @@ ecal-reco-xformer/
 ├── docs/
 │   ├── zh/                       # Chinese docs
 │   └── en/                       # English docs
-├── environment.yml               # conda environment and dependencies
+├── environment.yml               # Option A: conda environment
+├── pyproject.toml                # Option B: pip / editable install
 ├── README.md                     # Chinese homepage
 ├── README.en.md                  # English homepage
 ```

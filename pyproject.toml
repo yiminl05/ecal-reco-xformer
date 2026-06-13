@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecal-reco-xformer"
+version = "0.1.0"
+description = "Transformer-based energy reconstruction for LHCb ECAL clusters"
+readme = "README.en.md"
+requires-python = ">=3.11"
+license = { text = "Research use only" }
+dependencies = [
+    "numpy",
+    "matplotlib>=3.5",
+    "seaborn",
+    "scipy>=1.0",
+    "torch",
+    "uproot>=5",
+    "awkward>=2",
+    "boost-histogram>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
