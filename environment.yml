@@ -1,0 +1,18 @@
+name: ecalxformer
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch
+  - pytorch-cuda=12.4
+  - numpy
+  - matplotlib>=3.5
+  - seaborn
+  - scipy>=1.0
+  - pip
+  - pip:
+      - uproot>=5
+      - awkward>=2
+      - boost-histogram>=1.0
