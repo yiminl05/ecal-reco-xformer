@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from math import ceil
 from pathlib import Path
-from typing import Any, List
+from typing import Any, List, Optional
 
 import torch
+from torch.optim.lr_scheduler import CosineAnnealingLR, ReduceLROnPlateau
 from torch.utils.data import DataLoader
 
 from data.collate import ecal_collate_fn
@@ -30,6 +32,7 @@ class TrainingComponents:
     train_events: int
     val_events: int
     spacal_pb_presel: bool
+    scheduler: Optional[torch.optim.lr_scheduler.LRScheduler] = None
 
 
 def setup_training_components(args: Any, device: torch.device) -> TrainingComponents:
@@ -100,6 +103,25 @@ def setup_training_components(args: Any, device: torch.device) -> TrainingCompon
     except ValueError as error:
         raise ValueError(f"Failed to build loss function: {error}") from error
 
+    scheduler: Optional[torch.optim.lr_scheduler.LRScheduler] = None
+    lr_scheduler_type = str(getattr(args, "lr_scheduler", "none"))
+    if lr_scheduler_type == "cosine":
+        steps_per_epoch = max(1, ceil(len(train_ds) / (args.batch_size * args.grad_accum_steps)))
+        t_max = max(1, (args.max_epochs if args.epochs is None else args.epochs) * steps_per_epoch)
+        scheduler = CosineAnnealingLR(
+            optimizer,
+            T_max=t_max,
+            eta_min=float(getattr(args, "lr_scheduler_min_lr", 1e-6)),
+        )
+    elif lr_scheduler_type == "plateau":
+        scheduler = ReduceLROnPlateau(
+            optimizer,
+            mode="min",
+            factor=0.5,
+            patience=max(1, int(getattr(args, "plateau_patience", 48)) // 4),
+            min_lr=float(getattr(args, "lr_scheduler_min_lr", 1e-6)),
+        )
+
     return TrainingComponents(
         train_loader=train_loader,
         val_loader=val_loader,
@@ -111,4 +133,5 @@ def setup_training_components(args: Any, device: torch.device) -> TrainingCompon
         train_events=len(train_ds),
         val_events=len(val_ds),
         spacal_pb_presel=spacal_pb_presel,
+        scheduler=scheduler,
     )

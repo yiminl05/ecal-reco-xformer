@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
+from torch.optim.lr_scheduler import LRScheduler, ReduceLROnPlateau
 from torch.utils.data import DataLoader
 
 from utils.common import move_batch_to_device
@@ -34,6 +35,8 @@ def train_one_epoch(
     max_grad_norm: float = 1.0,
     use_amp: bool = False,
     scaler: torch.amp.GradScaler | None = None,
+    scheduler: Optional[LRScheduler | ReduceLROnPlateau] = None,
+    val_loss_for_scheduler: float | None = None,
 ) -> Tuple[float, bool]:
     """Train for one epoch with optional gradient accumulation and AMP."""
     if grad_accum_steps < 1:
@@ -162,6 +165,12 @@ def train_one_epoch(
                 optimizer.step()
             optimizer.zero_grad(set_to_none=True)
             record_step()
+            if scheduler is not None:
+                if isinstance(scheduler, ReduceLROnPlateau):
+                    if val_loss_for_scheduler is not None:
+                        scheduler.step(val_loss_for_scheduler)
+                else:
+                    scheduler.step()
             accumulated_loss = 0.0
             microbatch_count = 0
             accum_step = 0

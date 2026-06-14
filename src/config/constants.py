@@ -122,7 +122,7 @@ DEFAULT_TREE_NAME = "clusters_matched"
 TRAIN_SPLIT_RATIO = 0.8
 
 #: Default number of DataLoader workers
-DEFAULT_NUM_WORKERS = 0
+DEFAULT_NUM_WORKERS = 2
 
 
 # ============================================================
@@ -146,3 +146,13 @@ REL_Y_INDEX = 4
 
 #: Default coordinate scaling factor for positional encoding
 DEFAULT_COORD_SCALE = 1.0
+
+# ============================================================
+# LEARNING RATE SCHEDULER
+# ============================================================
+
+#: Default LR scheduler type ("none", "cosine", "plateau")
+DEFAULT_LR_SCHEDULER = "none"
+
+#: Minimum learning rate for cosine annealing
+DEFAULT_LR_SCHEDULER_MIN_LR = 1e-6

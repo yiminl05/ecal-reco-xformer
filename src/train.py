@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import logging
 import os
 import sys
 import time
@@ -18,6 +19,7 @@ from typing import List, Optional
 import torch
 
 from config import ExampleConfigs, TrainingConfig, default_config
+from logging_utils import get_logger, setup_logging
 from plotting import plot_resolution_curve
 from training import (
     collect_evaluation_results,
@@ -40,6 +42,8 @@ from utils.common import (
     metrics_plots_dir,
 )
 
+logger = get_logger()
+
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "config" / "config.py"
 
@@ -51,7 +55,8 @@ def _setup_logging(out_dir: Path) -> TeeLogger:
     log_path = logs_dir / f"training_{out_dir.name}_{timestamp}.log"
     tee_logger = TeeLogger(log_path)
     sys.stdout = tee_logger
-    print(f"Logging to: {log_path}", flush=True)
+    setup_logging(name="ecalxformer", log_file=log_path)
+    logger.info("Logging to: %s", log_path)
     return tee_logger
 
 
@@ -61,15 +66,15 @@ def _prepare_output_directory(args: argparse.Namespace) -> Path:
         raw_out_dir = _PROJECT_ROOT / raw_out_dir
     out_dir = get_next_output_dir(raw_out_dir.resolve())
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Output directory: {out_dir}", flush=True)
+    logger.info("Output directory: %s", out_dir)
     return out_dir
 
 
 def _setup_training_environment(args: argparse.Namespace) -> torch.device:
     device = device_from_arg("auto")
-    print(f"Mode: single-process, device={device}", flush=True)
+    logger.info("Mode: single-process, device=%s", device)
     if device.type == "cuda":
-        print(f"GPU: {torch.cuda.get_device_name(device)}", flush=True)
+        logger.info("GPU: %s", torch.cuda.get_device_name(device))
     torch.manual_seed(args.seed)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(args.seed)
@@ -85,7 +90,9 @@ def _execute_training_loop(
     loss_fn: torch.nn.Module,
     device: torch.device,
     args: argparse.Namespace,
-) -> tuple[list[dict[str, float]], list[dict[str, float | int]], list[float], list[float], float]:
+    scheduler=None,
+    out_dir: Path,
+) -> tuple[list[dict[str, float]], list[dict[str, float | int]], list[float], list[float], float, Optional[Path]]:
     history: list[dict[str, float]] = []
     optimizer_step_records: list[dict[str, float | int]] = []
     global_step_counter = [0]
@@ -93,7 +100,7 @@ def _execute_training_loop(
     val_resolutions: list[float] = []
 
     start = time.perf_counter()
-    print(f"Training started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", flush=True)
+    logger.info("Training started at: %s", datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
 
     auto_stop_mode = args.epochs is None
     target_epochs = int(args.max_epochs) if auto_stop_mode else int(args.epochs)
@@ -104,6 +111,9 @@ def _execute_training_loop(
     }
     use_amp = bool(getattr(args, "use_amp", False))
     scaler = torch.amp.GradScaler("cuda") if use_amp and device.type == "cuda" else None
+
+    best_val_loss = float("inf")
+    best_model_path: Optional[Path] = None
 
     for epoch in range(target_epochs):
         train_loss, step_plateau_reached = train_one_epoch(
@@ -127,6 +137,8 @@ def _execute_training_loop(
             max_grad_norm=args.max_grad_norm,
             use_amp=use_amp,
             scaler=scaler,
+            scheduler=scheduler,
+            val_loss_for_scheduler=None,
         )
         val_loss = evaluate_loss(model, val_loader, device, loss_fn)
         history.append({"epoch": float(epoch + 1), "train_loss": train_loss, "test_loss": val_loss})
@@ -135,6 +147,18 @@ def _execute_training_loop(
             f"epoch {epoch_msg}  train_loss={train_loss:.6f}  test_loss={val_loss:.6f}",
             flush=True,
         )
+
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_model_path = out_dir / "model_best.pt"
+            torch.save(
+                {
+                    "model_state_dict": model.state_dict(),
+                    "args": vars(args),
+                    "best_val_loss": best_val_loss,
+                },
+                best_model_path,
+            )
 
         train_y_true, train_y_pred, _, _ = collect_predictions(model, train_loader, device)
         val_y_true, val_y_pred, _, _ = collect_predictions(model, val_loader, device)
@@ -156,6 +180,7 @@ def _execute_training_loop(
         train_resolutions,
         val_resolutions,
         float(time.perf_counter() - start),
+        best_model_path,
     )
 
 
@@ -164,7 +189,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
     ensure_project_runtime_dirs(_PROJECT_ROOT)
 
     if args.grad_accum_steps < 1:
-        print("Error: grad_accum_steps must be >= 1 in the config", file=sys.stderr)
+        logger.error("grad_accum_steps must be >= 1 in the config")
         return 1
 
     device = _setup_training_environment(args)
@@ -174,15 +199,15 @@ def run_pipeline(args: argparse.Namespace) -> int:
     try:
         components = setup_training_components(args, device)
     except ValueError as error:
-        print(f"Error: {error}", file=sys.stderr)
+        logger.error(str(error))
         return 1
 
-    print(
-        f"Dataset summary: train_events={components.train_events}, "
-        f"validation_events={components.val_events}",
-        flush=True,
+    logger.info(
+        "Dataset summary: train_events=%d, validation_events=%d",
+        components.train_events,
+        components.val_events,
     )
-    print(f"[train] loss module: {components.loss_fn}", flush=True)
+    logger.info("[train] loss module: %s", components.loss_fn)
 
     (
         history,
@@ -190,6 +215,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
         train_resolutions,
         val_resolutions,
         training_wall_seconds,
+        best_model_path,
     ) = _execute_training_loop(
         model=components.model,
         train_loader=components.train_loader,
@@ -198,20 +224,21 @@ def run_pipeline(args: argparse.Namespace) -> int:
         loss_fn=components.loss_fn,
         device=device,
         args=args,
+        scheduler=components.scheduler,
+        out_dir=out_dir,
     )
 
-    print(f"Training finished at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", flush=True)
+    logger.info("Training finished at: %s", datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     duration_hms = time.strftime("%H:%M:%S", time.gmtime(training_wall_seconds))
-    print(f"Training wall time: {training_wall_seconds:.3f} s", flush=True)
-    print(f"Training duration (HH:MM:SS): {duration_hms}", flush=True)
+    logger.info("Training wall time: %.3f s (%s)", training_wall_seconds, duration_hms)
     if device.type == "cuda" and torch.cuda.is_available():
         idx = device.index if device.index is not None else torch.cuda.current_device()
         peak_alloc_mb = float(torch.cuda.max_memory_allocated(idx) / (1024.0**2))
         peak_reserved_mb = float(torch.cuda.max_memory_reserved(idx) / (1024.0**2))
-        print(
-            "Peak training-process GPU memory: "
-            f"alloc={peak_alloc_mb:.1f}MB reserved={peak_reserved_mb:.1f}MB",
-            flush=True,
+        logger.info(
+            "Peak training-process GPU memory: alloc=%.1fMB reserved=%.1fMB",
+            peak_alloc_mb,
+            peak_reserved_mb,
         )
 
     (
@@ -256,7 +283,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
             resolution_curve_path,
             title="Energy Resolution vs Epoch - sig_flux_eTot",
         )
-        print(f"Saved resolution curve: {resolution_curve_path}", flush=True)
+        logger.info("Saved resolution curve: %s", resolution_curve_path)
 
     save_training_outputs(
         model=components.model,
@@ -275,6 +302,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
         training_wall_seconds=training_wall_seconds,
         spacal_pb_presel=components.spacal_pb_presel,
         tee_logger=tee_logger,
+        best_model_path=best_model_path,
     )
     return 0
 
@@ -331,7 +359,7 @@ def main(argv: List[str] | None = None) -> int:
     try:
         config.validate()
     except ValueError as error:
-        print(f"Configuration validation failed: {error}", file=sys.stderr)
+        logger.error("Configuration validation failed: %s", error)
         return 1
 
     print("Training configuration:")

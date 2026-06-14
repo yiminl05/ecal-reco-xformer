@@ -6,11 +6,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# Local outputs, legacy backup, and test suite (not tracked)
+# Local outputs and legacy backup (not tracked)
 backup/
 logs/
 output/
-tests/
 
 *.egg-info/
 build/

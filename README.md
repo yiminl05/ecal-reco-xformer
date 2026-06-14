@@ -143,7 +143,8 @@ export ECAL_TRANS_GEOPATH=/path/to/geometry.root
 
 ```
 output/run_0001/
-├── model.pt
+├── model.pt                       # 最终模型
+├── model_best.pt                  # 验证集 loss 最优的 checkpoint
 ├── training_history.csv
 ├── loss_per_optimizer_step.csv
 ├── test_predictions.csv
@@ -177,6 +178,7 @@ ecal-reco-xformer/
 │   │   ├── config.py             # 默认训练配置（无 --config 时加载）
 │   │   ├── schema.py             # TrainingConfig 类与默认值定义
 │   │   └── constants.py          # 物理/算法常量
+│   ├── logging_utils.py          # 结构化日志配置
 │   ├── plotting/                 # 训练与评估可视化
 │   ├── loss/                     # 损失函数
 │   ├── geometry/                 # 几何信息
@@ -184,11 +186,30 @@ ecal-reco-xformer/
 ├── docs/
 │   ├── zh/                       # 中文文档
 │   └── en/                       # English docs
+├── tests/                        # 单元测试与 smoke test 配置
 ├── environment.yml               # 方式 A：conda 环境
 ├── pyproject.toml                # 方式 B：pip / editable 安装
 ├── README.md                     # 中文主页
 ├── README.en.md                  # English homepage
 ```
+
+## 🧪 运行测试
+
+```bash
+conda activate ecalxformer
+cd src
+
+# 运行所有单元测试
+python -m pytest ../tests/
+
+# 指定文件
+python -m pytest ../tests/test_core.py
+
+# 使用 tests/test_config.py 进行端到端 smoke test（2 epoch，小模型）
+python train.py --config ../tests/test_config.py
+```
+
+单元测试覆盖：特征构建、collate 函数、模型前向、7 种 loss 函数、配置校验、分辨率计算和预筛选逻辑。smoke test 使用实际 ROOT 数据验证完整训练管线。
 
 ## 🛠️ 开发
 

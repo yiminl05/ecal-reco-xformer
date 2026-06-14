@@ -18,6 +18,8 @@ from .constants import (
     DEFAULT_LOSS,
     DEFAULT_LOSS_SCALE,
     DEFAULT_LR,
+    DEFAULT_LR_SCHEDULER,
+    DEFAULT_LR_SCHEDULER_MIN_LR,
     DEFAULT_MAX_CELLS,
     DEFAULT_MAX_EPOCHS,
     DEFAULT_NHEAD,
@@ -95,7 +97,13 @@ class TrainingConfig:
     
     # Learning rate warmup steps (0 to disable)
     warmup_steps: int = 0
-    
+
+    # LR scheduler type: "none", "cosine", "plateau"
+    lr_scheduler: str = DEFAULT_LR_SCHEDULER
+
+    # Minimum learning rate for cosine annealing scheduler
+    lr_scheduler_min_lr: float = DEFAULT_LR_SCHEDULER_MIN_LR
+
     # Random seed for reproducibility
     seed: int = DEFAULT_SEED
     
@@ -227,6 +235,8 @@ class TrainingConfig:
             "use_amp": self.use_amp,
             "eval_per_step": self.eval_per_step,
             "warmup_steps": self.warmup_steps,
+            "lr_scheduler": self.lr_scheduler,
+            "lr_scheduler_min_lr": self.lr_scheduler_min_lr,
             "seed": self.seed,
             "loss": self.loss,
             "loss_scale": self.loss_scale,
@@ -280,6 +290,13 @@ class TrainingConfig:
         if self.loss not in valid_losses:
             raise ValueError(f"Invalid loss type: {self.loss}. Must be one of {valid_losses}")
         
+        # Validate LR scheduler
+        valid_schedulers = ["none", "cosine", "plateau"]
+        if self.lr_scheduler not in valid_schedulers:
+            raise ValueError(f"Invalid lr_scheduler: {self.lr_scheduler}. Must be one of {valid_schedulers}")
+        if self.lr_scheduler_min_lr < 0:
+            raise ValueError(f"lr_scheduler_min_lr must be >= 0, got {self.lr_scheduler_min_lr}")
+
         # Validate pooling method
         valid_pools = ["cls", "mean"]
         if self.pool not in valid_pools:

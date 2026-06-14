@@ -143,7 +143,8 @@ Each training run creates an incrementing directory under `output/`, e.g. `outpu
 
 ```
 output/run_0001/
-├── model.pt
+├── model.pt                       # final checkpoint
+├── model_best.pt                  # best checkpoint by validation loss
 ├── training_history.csv
 ├── loss_per_optimizer_step.csv
 ├── test_predictions.csv
@@ -175,6 +176,7 @@ ecal-reco-xformer/
 │   │   ├── config.py             # default training config (used without --config)
 │   │   ├── schema.py             # TrainingConfig class and defaults
 │   │   └── constants.py          # physical/algorithm constants
+│   ├── logging_utils.py          # structured logging setup
 │   ├── plotting/                 # training and evaluation plots
 │   ├── loss/                     # loss functions
 │   ├── geometry/                 # geometry utilities
@@ -182,11 +184,30 @@ ecal-reco-xformer/
 ├── docs/
 │   ├── zh/                       # Chinese docs
 │   └── en/                       # English docs
+├── tests/                        # unit tests and smoke-test config
 ├── environment.yml               # Option A: conda environment
 ├── pyproject.toml                # Option B: pip / editable install
 ├── README.md                     # Chinese homepage
 ├── README.en.md                  # English homepage
 ```
+
+## 🧪 Running Tests
+
+```bash
+conda activate ecalxformer
+cd src
+
+# Run all unit tests
+python -m pytest ../tests/
+
+# Run a specific file
+python -m pytest ../tests/test_core.py
+
+# End-to-end smoke test with tests/test_config.py (2 epochs, small model)
+python train.py --config ../tests/test_config.py
+```
+
+Unit tests cover: feature construction, collation, model forward pass, all 7 loss functions, config validation, resolution computation, and preselection logic. The smoke test exercises the full training pipeline on real ROOT data.
 
 ## 🛠️ Development
 

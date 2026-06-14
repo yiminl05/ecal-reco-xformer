@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """ECALTransformer evaluation script.
 
 A lightweight evaluation script for ECALTransformer, similar to the GNN eval.py.
@@ -14,8 +12,11 @@ Features:
   - CSV: eval_predictions.csv with true/reco/deltaEoE
 """
 
+from __future__ import annotations
+
 import argparse
 import csv
+import logging
 import os
 import sys
 from pathlib import Path
@@ -32,6 +33,8 @@ from data.root_dataset import MultiRootEcalDatasetV2, RootEcalDatasetV2
 from training.reporting import collect_predictions, plot_test_diagnostics
 from utils import device_from_arg
 from utils.common import ensure_project_runtime_dirs, get_next_output_dir, test_plots_dir
+
+logger = logging.getLogger("ecalxformer")
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -117,7 +120,6 @@ def _load_model_from_ckpt(
     state_dict = ckpt.get("model_state_dict", ckpt)
     saved_args: Dict[str, object] = ckpt.get("args", {}) or {}
 
-    # Reuse training configuration where possible; use reasonable defaults for missing fields.
     max_m = int(saved_args.get("max_cells_cap", saved_args.get("max_cells", 512)))
 
     model = ECALTransformer(
@@ -141,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     ensure_project_runtime_dirs(_PROJECT_ROOT)
 
     if not args.root_dir and not args.root:
-        print("Error: provide either --root or --root-dir", file=sys.stderr)
+        logger.error("provide either --root or --root-dir")
         return 1
 
     raw_out_dir = Path(os.path.expandvars(os.path.expanduser(args.out_dir)))
@@ -150,20 +152,20 @@ def main(argv: list[str] | None = None) -> int:
     base_out_dir = raw_out_dir.resolve()
     out_dir = get_next_output_dir(base_out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Output directory: {out_dir}", flush=True)
+    logger.info("Output directory: %s", out_dir)
 
     device = device_from_arg(args.device)
     if device.type == "cuda":
-        print(f"[eval] Mode: single GPU — {device} — {torch.cuda.get_device_name(device)}", flush=True)
+        logger.info("[eval] Mode: single GPU — %s — %s", device, torch.cuda.get_device_name(device))
     else:
-        print(f"[eval] Mode: single device — {device}", flush=True)
+        logger.info("[eval] Mode: single device — %s", device)
 
     ckpt_path = Path(args.ckpt)
     if not ckpt_path.is_file():
-        print(f"Error: checkpoint not found: {ckpt_path}", file=sys.stderr)
+        logger.error("checkpoint not found: %s", ckpt_path)
         return 1
 
-    print(f"[eval] Loading model from: {ckpt_path}", flush=True)
+    logger.info("[eval] Loading model from: %s", ckpt_path)
     core, saved_train_args = _load_model_from_ckpt(ckpt_path, device)
     model: torch.nn.Module = PredWrapper(core).to(device)
 
@@ -172,32 +174,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     collate = lambda b: ecal_collate_fn(b, max_cells_cap=cap)
 
-    # Dataset construction: focus only on the test portion for evaluation.
     root_paths: List[str]
     if args.root_dir:
         root_dir = Path(args.root_dir)
         root_paths = sorted(str(p) for p in root_dir.glob("*.root"))
         if len(root_paths) == 0:
-            print(f"Error: no *.root found in {root_dir}", file=sys.stderr)
+            logger.error("no *.root found in %s", root_dir)
             return 1
-        print(f"[eval] Using {len(root_paths)} ROOT files from dir: {root_dir}", flush=True)
+        logger.info("[eval] Using %d ROOT files from dir: %s", len(root_paths), root_dir)
     else:
         root_paths = [args.root]
-        print(f"[eval] Using 1 ROOT file: {args.root}", flush=True)
+        logger.info("[eval] Using 1 ROOT file: %s", args.root)
 
     if args.split_by_files and len(root_paths) > 1:
         n_train = max(1, int(len(root_paths) * float(args.train_file_fraction)))
         n_train = min(n_train, len(root_paths) - 1)
         train_paths = root_paths[:n_train]
         test_paths = root_paths[n_train:]
-        print(
-            f"[eval] File-level split: train files={len(train_paths)}, test files={len(test_paths)}",
-            flush=True,
+        logger.info(
+            "[eval] File-level split: train files=%d, test files=%d",
+            len(train_paths),
+            len(test_paths),
         )
     else:
         test_paths = root_paths
         if args.split_by_files and len(root_paths) <= 1:
-            print("[eval] Warning: --split-by-files ignored because file count <= 1", flush=True)
+            logger.warning("[eval] --split-by-files ignored because file count <= 1")
 
     def _make_dataset(paths: List[str]) -> RootEcalDatasetV2 | MultiRootEcalDatasetV2:
         if len(paths) == 1:
@@ -220,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
 
     test_ds = _make_dataset(test_paths)
     if len(test_ds) == 0:
-        print("Error: evaluation set is empty.", file=sys.stderr)
+        logger.error("evaluation set is empty.")
         return 1
 
     test_loader = DataLoader(
@@ -231,10 +233,9 @@ def main(argv: list[str] | None = None) -> int:
         collate_fn=collate,
     )
 
-    print(f"[eval] Evaluating on {len(test_ds)} clusters...", flush=True)
+    logger.info("[eval] Evaluating on %d clusters...", len(test_ds))
     y_true, y_pred, y_classic, y_meta = collect_predictions(model, test_loader, device)
 
-    # Save CSV: compatible with train_plot style for easy comparison.
     csv_path = out_dir / "eval_predictions.csv"
     with csv_path.open("w", newline="") as f:
         w = csv.writer(f)
@@ -263,9 +264,8 @@ def main(argv: list[str] | None = None) -> int:
                     meta.get("tree_entry_index", ""),
                 ]
             )
-    print(f"[eval] Saved predictions: {csv_path}", flush=True)
+    logger.info("[eval] Saved predictions: %s", csv_path)
 
-    # Generate plots under a single classified plot tree.
     test_plot_dir = test_plots_dir(out_dir)
     test_plot_dir.mkdir(parents=True, exist_ok=True)
 
@@ -281,13 +281,8 @@ def main(argv: list[str] | None = None) -> int:
 
     mae = float(np.mean(np.abs(y_true - y_pred)))
     rmse = float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
-    print(f"[eval] Test MAE={mae:.6f}  RMSE={rmse:.6f}", flush=True)
+    logger.info("[eval] Test MAE=%.6f  RMSE=%.6f", mae, rmse)
 
-    # Additionally generate GNN eval-style diagnostics (kept together to avoid top-level clutter):
-    #   True_energy_hist.png
-    #   Predicted_energy_hist.png
-    #   Predicted_vs_True_scatter.png
-    #   Predicted_vs_True_density.png
     plot_true_pred_histograms_and_scatter(
         y_true,
         y_pred,
@@ -302,11 +297,10 @@ def main(argv: list[str] | None = None) -> int:
         y_classic=y_classic,
         module_type=4,
     )
-    print(f"[eval] Saved ROOT output: {out_dir / 'outputs.root'}", flush=True)
+    logger.info("[eval] Saved ROOT output: %s", out_dir / "outputs.root")
 
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

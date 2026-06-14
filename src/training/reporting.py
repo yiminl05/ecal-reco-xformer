@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import logging
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -39,6 +40,8 @@ from utils.common import (
     split_plots_dir,
     test_plots_dir,
 )
+
+logger = logging.getLogger("ecalxformer")
 
 
 class TeeLogger:
@@ -166,7 +169,7 @@ def plot_test_diagnostics(
     out_dir: Path,
     args: Namespace,
     title_prefix: str,
-) -> None:
+    ) -> None:
     """Create the common test-set summary, resolution and efficiency plots."""
     test_dir = test_plots_dir(out_dir)
     test_dir.mkdir(parents=True, exist_ok=True)
@@ -178,7 +181,7 @@ def plot_test_diagnostics(
         energy_path,
         title=f"{title_prefix}: true vs reco",
     )
-    print(f"Saved energy plot: {energy_path}", flush=True)
+    logger.info("Saved energy plot: %s", energy_path)
 
     res_fig_path = test_dir / "resolution_distribution.png"
     plot_resolution_distribution(
@@ -187,7 +190,7 @@ def plot_test_diagnostics(
         res_fig_path,
         title=f"{title_prefix}: resolution distribution",
     )
-    print(f"Saved resolution plot: {res_fig_path}", flush=True)
+    logger.info("Saved resolution plot: %s", res_fig_path)
 
     resolution_dir = test_dir / "resolution"
     resolution_dir.mkdir(parents=True, exist_ok=True)
@@ -195,7 +198,7 @@ def plot_test_diagnostics(
 
     res_vs_e_path = resolution_dir / "resolution_vs_energy.png"
     plot_resolution_vs_energy(y_true, y_pred, res_vs_e_path, title="")
-    print(f"Saved resolution-vs-E plot: {res_vs_e_path}", flush=True)
+    logger.info("Saved resolution-vs-E plot: %s", res_vs_e_path)
 
     res_vs_et_path = resolution_dir / "resolution_vs_et.png"
     plot_resolution_vs_et(
@@ -206,7 +209,7 @@ def plot_test_diagnostics(
         title="",
         legend_label="Pb",
     )
-    print(f"Saved resolution-vs-Et plot: {res_vs_et_path}", flush=True)
+    logger.info("Saved resolution-vs-Et plot: %s", res_vs_et_path)
 
     eff_dir = test_dir / "efficiency"
     eff_dir.mkdir(parents=True, exist_ok=True)
@@ -218,7 +221,7 @@ def plot_test_diagnostics(
         title_suffix=efficiency_plot_tag(args, out_dir.name),
         legend_label="Transformer Reconstruction",
     )
-    print(f"Saved efficiency plot: {eff_fig_path}", flush=True)
+    logger.info("Saved efficiency plot: %s", eff_fig_path)
 
 
 def plot_split_diagnostics(
@@ -273,6 +276,7 @@ def save_training_outputs(
     training_wall_seconds: float,
     spacal_pb_presel: bool,
     tee_logger: Optional[TeeLogger],
+    best_model_path: Optional[Path] = None,
 ) -> None:
     """Save checkpoint, CSVs, summary logs and training-monitor plots."""
     metrics_dir = metrics_plots_dir(out_dir)
@@ -281,7 +285,7 @@ def save_training_outputs(
     if optimizer_step_records:
         loss_per_step_csv = out_dir / "loss_per_optimizer_step.csv"
         write_loss_per_step_csv(optimizer_step_records, loss_per_step_csv)
-        print(f"Saved per-step loss CSV: {loss_per_step_csv}", flush=True)
+        logger.info("Saved per-step loss CSV: %s", loss_per_step_csv)
         plot_loss_per_optimizer_step(optimizer_step_records, metrics_dir)
         plot_memory_per_optimizer_step(optimizer_step_records, metrics_dir)
         plot_sigma_per_optimizer_step(optimizer_step_records, metrics_dir)
@@ -298,7 +302,10 @@ def save_training_outputs(
         },
         checkpoint_path,
     )
-    print(f"Saved checkpoint: {checkpoint_path}", flush=True)
+    logger.info("Saved checkpoint: %s", checkpoint_path)
+
+    if best_model_path is not None and best_model_path.exists():
+        logger.info("Best model (lowest val loss) saved at: %s", best_model_path)
 
     hist_csv = out_dir / "training_history.csv"
     with hist_csv.open("w", newline="", encoding="ascii") as f:
@@ -306,7 +313,7 @@ def save_training_outputs(
         writer.writeheader()
         if history:
             writer.writerows(history)
-    print(f"Saved history: {hist_csv}", flush=True)
+    logger.info("Saved history: %s", hist_csv)
 
     extreme_csv = out_dir / "extreme_energy_mismatch_events.csv"
     extreme_counts = write_extreme_mismatch_events(
@@ -337,11 +344,11 @@ def save_training_outputs(
         for true_val, pred_val in zip(test_y_true.tolist(), test_y_pred.tolist()):
             denom = abs(true_val) if abs(true_val) > 1e-8 else 1e-8
             writer.writerow([true_val, pred_val, (pred_val - true_val) / denom])
-    print(f"Saved predictions: {pred_csv}", flush=True)
+    logger.info("Saved predictions: %s", pred_csv)
 
     mae = float(np.mean(np.abs(test_y_true - test_y_pred)))
     rmse = float(np.sqrt(np.mean((test_y_true - test_y_pred) ** 2)))
-    print(f"Test MAE={mae:.6f}  RMSE={rmse:.6f}", flush=True)
+    logger.info("Test MAE=%.6f  RMSE=%.6f", mae, rmse)
 
     if tee_logger is not None:
         tee_logger.close()

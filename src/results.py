@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
+
+logger = logging.getLogger("ecalxformer")
 
 
 def write_run_summary(
@@ -96,7 +99,7 @@ def write_run_summary(
             lines.append(f"extreme_mismatch_events_csv={extreme_mismatch_csv}")
 
     log_path.write_text("\n".join(lines) + "\n", encoding="ascii")
-    print(f"Saved run summary: {log_path}", flush=True)
+    logger.info("Saved run summary: %s", log_path)
     return log_path
 
 
@@ -194,5 +197,5 @@ def write_extreme_mismatch_events(
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
-    print(f"Saved extreme mismatch listing: {out_csv} ({len(rows)} rows)", flush=True)
+    logger.info("Saved extreme mismatch listing: %s (%d rows)", out_csv, len(rows))
     return n_under, n_over

@@ -65,7 +65,7 @@ config.spacal_pb_presel = True
 | `tree` | `"clusters_matched"` | ROOT 文件中 matched cluster 的 TTree 名称 |
 | `spacal_pb_presel` | `True` | 是否施加 Spacal Pb 预筛选；用于与 GNN 基线对齐 |
 | `geopath` | 环境变量或内置路径 | ECAL 几何文件；预筛选时查询模块类型 |
-| `num_workers` | `0` | DataLoader 并行读取 worker 数 |
+| `num_workers` | `2` | DataLoader 并行读取 worker 数 |
 
 ### 训练调度
 
@@ -81,6 +81,8 @@ config.spacal_pb_presel = True
 | `weight_decay` | `1e-3` | L2 正则强度 |
 | `max_grad_norm` | `1.0` | 梯度裁剪阈值 |
 | `warmup_steps` | `0` | 学习率 warmup 步数 |
+| `lr_scheduler` | `"none"` | LR 调度器类型：`"none"`、`"cosine"`、`"plateau"` |
+| `lr_scheduler_min_lr` | `1e-6` | cosine 退火的最低学习率 |
 | `use_amp` | `False` | 是否启用 FP16 混合精度 |
 | `eval_per_step` | `False` | 是否每 step 计算验证 loss |
 | `seed` | `0` | 随机种子 |

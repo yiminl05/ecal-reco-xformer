@@ -65,7 +65,7 @@ Defaults from `src/config/schema.py` and `src/config/constants.py`.
 | `tree` | `"clusters_matched"` | TTree name for matched clusters |
 | `spacal_pb_presel` | `True` | Apply Spacal Pb presel cuts; aligns with GNN baseline |
 | `geopath` | env or built-in | ECAL geometry file for module type lookup |
-| `num_workers` | `0` | DataLoader worker count |
+| `num_workers` | `2` | DataLoader worker count |
 
 ### Training Schedule
 
@@ -81,6 +81,8 @@ Defaults from `src/config/schema.py` and `src/config/constants.py`.
 | `weight_decay` | `1e-3` | L2 regularization strength |
 | `max_grad_norm` | `1.0` | Gradient clipping threshold |
 | `warmup_steps` | `0` | LR warmup steps |
+| `lr_scheduler` | `"none"` | LR scheduler type: `"none"`, `"cosine"`, `"plateau"` |
+| `lr_scheduler_min_lr` | `1e-6` | Minimum LR for cosine annealing |
 | `use_amp` | `False` | Enable FP16 mixed precision |
 | `eval_per_step` | `False` | Validate after every optimizer step |
 | `seed` | `0` | Random seed |
